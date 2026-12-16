@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>NetSage AI — Dashboard</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">NS</div>
+      <div>
+        <h1>NetSage AI</h1>
+        <p class="tagline">AI-assisted network troubleshooting · human-reviewed</p>
+      </div>
+    </div>
+    <nav>
+      <a href="index.html">Cases</a>
+      <a href="dashboard.html" class="active">Dashboard</a>
+      <a href="review.html">Review Queue</a>
+    </nav>
+  </header>
+
+  <main>
+    <h2 class="page-title">Dashboard</h2>
+    <p class="page-subtitle">Live metrics computed from the database — nothing on this page is hardcoded.</p>
+
+    <div id="stat-grid" class="stat-grid"></div>
+
+    <div class="card">
+      <h3>Issue Distribution</h3>
+      <div id="issue-distribution"></div>
+    </div>
+    <div class="card">
+      <h3>Severity Distribution</h3>
+      <div id="severity-distribution"></div>
+    </div>
+    <div class="card">
+      <h3>Responsible AI Log</h3>
+      <div id="responsible-ai-log"></div>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>

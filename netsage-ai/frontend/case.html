@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>NetSage AI — Case Detail</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">NS</div>
+      <div>
+        <h1>NetSage AI</h1>
+        <p class="tagline">AI-assisted network troubleshooting · human-reviewed</p>
+      </div>
+    </div>
+    <nav>
+      <a href="index.html" class="active">Cases</a>
+      <a href="dashboard.html">Dashboard</a>
+      <a href="review.html">Review Queue</a>
+    </nav>
+  </header>
+
+  <main>
+    <div id="case-detail">Loading case…</div>
+
+    <div class="card">
+      <h3>1 · Network Symptom</h3>
+      <p id="symptom"></p>
+    </div>
+    <div class="card">
+      <h3>2 · Topology</h3>
+      <pre class="evidence" id="topology"></pre>
+    </div>
+    <div class="card">
+      <h3>3 · Command Evidence</h3>
+      <pre class="evidence" id="show-output"></pre>
+    </div>
+    <div class="card">
+      <h3>4 · Deterministic Rule Checks</h3>
+      <button id="run-rules-btn">Run Rule Checker</button>
+      <div id="rule-results" style="margin-top:12px;"></div>
+    </div>
+    <div class="card">
+      <h3>5 · AI Diagnosis</h3>
+      <button id="run-ai-btn">Run AI Diagnosis</button>
+      <div id="ai-diagnosis" style="margin-top:12px;"></div>
+    </div>
+    <div class="card" id="review-section" hidden>
+      <h3>6 · Human Review Required</h3>
+      <p style="color:var(--muted)">The AI diagnosis above is not final until a human reviews it.</p>
+      <button id="accept-btn">✓ Accept</button>
+      <button id="edit-btn" class="secondary">✎ Edit</button>
+      <button id="reject-btn" class="secondary">✕ Reject</button>
+      <div id="review-result" style="margin-top:12px;"></div>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/case.js"></script>
+</body>
+</html>

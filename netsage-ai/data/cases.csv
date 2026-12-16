@@ -1,0 +1,222 @@
+case_id,title,category,symptom,topology,device,show_output,expected_fault,osi_layer,concept,severity,expected_next_command,expected_fix,verification
+PT-001,PC cannot reach server across VLANs,Routing,"PC in VLAN 30 gets an IP and can ping its default gateway, but cannot reach the server in VLAN 10.",PC(VLAN30) -- AccessSwitch -- Trunk -- Router -- Server(VLAN10),Router1,"Router1#show ip route
+C 192.168.10.0/24 is directly connected, GigabitEthernet0/0.10
+C 192.168.30.0/24 is directly connected, GigabitEthernet0/0.30
+Router1#show access-lists
+Extended IP access list BLOCK_VLAN30
+ 10 deny ip 192.168.30.0 0.0.0.255 192.168.10.0 0.0.0.255
+ 20 permit ip any any","An ACL on the router is explicitly denying traffic from VLAN 30 to VLAN 10, even though routes to both networks exist.",Layer 3/4,Inter-VLAN routing and ACL filtering,High,show access-lists,"Remove or modify the deny entry in ACL BLOCK_VLAN30 to permit the required VLAN30-to-VLAN10 traffic, or apply a more specific permit above it.","Re-run show access-lists to confirm the deny is gone, then verify PC-to-server connectivity with ping and traceroute."
+PT-006,Missing static route to remote subnet,Routing,HQ router cannot reach the 192.168.50.0/24 branch network even though the WAN link is up.,HQ-Router--WAN--Branch-Router--192.168.50.0/24,HQ-Router,"HQ-Router#show ip route
+C 203.0.113.0/30 is directly connected, Serial0/0/0
+C 192.168.10.0/24 is directly connected, GigabitEthernet0/0
+HQ-Router#show ip interface brief
+Serial0/0/0 203.0.113.1 YES manual up up",No route to 192.168.50.0/24 exists in the routing table even though the physical WAN link is up and functioning.,Layer 3,Static/dynamic routing configuration,High,show ip route,Add a static route: ip route 192.168.50.0 255.255.255.0 203.0.113.2 (or enable the appropriate dynamic routing protocol).,"Re-run show ip route to confirm the 192.168.50.0/24 route is present, then verify reachability with ping/traceroute to a branch host."
+PT-007,OSPF neighbor stuck in EXSTART,Routing,Two routers on the same segment are not exchanging full routing tables; remote networks are missing.,"R1(Gi0/0)--Switch--(Gi0/0)R2, both configured for OSPF area 0",R1,"R1#show ip ospf neighbor
+Neighbor ID     Pri   State           Dead Time   Address         Interface
+10.0.0.2          1   EXSTART/DR      00:00:35    10.0.0.2        GigabitEthernet0/0
+R1#show ip interface gi0/0 | include MTU
+  MTU is 1500 bytes
+R2#show ip interface gi0/0 | include MTU
+  MTU is 1400 bytes",An MTU mismatch between R1 (1500) and R2 (1400) on the shared segment is preventing the OSPF adjacency from progressing past EXSTART.,Layer 3,OSPF adjacency and MTU mismatch,High,show ip ospf neighbor,"Set matching MTU values on both routers' Gi0/0 interfaces (recommended: both at 1500) using the 'ip mtu 1500' interface command, or configure 'ip ospf mtu-ignore' as a workaround.","Re-run show ip ospf neighbor and confirm the state advances to FULL, then confirm remote routes appear in show ip route."
+PT-008,Default route missing after ISP link change,Routing,All internal hosts can reach each other but no host can reach the internet.,LAN(192.168.1.0/24)--EdgeRouter--ISP,EdgeRouter,"EdgeRouter#show ip route
+C 192.168.1.0/24 is directly connected, GigabitEthernet0/1
+C 198.51.100.0/30 is directly connected, GigabitEthernet0/0
+EdgeRouter#show ip interface brief
+GigabitEthernet0/0 198.51.100.1 YES manual up up","No default route (0.0.0.0/0) is present in the routing table, so internal hosts have no path to reach the internet despite the ISP link being up.",Layer 3,Default route configuration,Critical,show ip route,Add a default route: ip route 0.0.0.0 0.0.0.0 198.51.100.2 pointing to the ISP's next hop.,"Re-run show ip route and confirm a 'S* 0.0.0.0/0' entry is present, then test internet reachability from an internal host."
+PT-009,Asymmetric routing causes intermittent server timeouts,Routing,A server behind two routers is reachable intermittently; some sessions time out even though ping succeeds.,Client--R1--R2--Server (two paths exist between R1 and R2),R1,"R1#show ip route 10.0.20.5
+Routing entry for 10.0.20.0/24
+  Known via ""static"", distance 1, metric 0
+  Routing Descriptor Blocks:
+  * 10.0.12.2, via GigabitEthernet0/1
+R2#show ip route 10.0.10.5
+Routing entry for 10.0.10.0/24
+  Known via ""static"", distance 1, metric 0
+  Routing Descriptor Blocks:
+  * 10.0.13.1, via GigabitEthernet0/2","Return traffic from R2 to the client takes a different path (via Gi0/2) than outbound traffic from R1 (via Gi0/1), causing asymmetric routing that a stateful device in the path may be dropping.",Layer 3,Asymmetric routing,Medium,show ip route 10.0.20.5,"Align static routes on R1 and R2 so both directions use the same link, or ensure any stateful inspection device (firewall) is not in the return path only.","Re-check show ip route on both routers for matching next-hop interfaces for the same conversation, then confirm sustained session stability, not just ping."
+PT-004,Trunk port not passing new VLAN,VLAN,"PCs in newly created VLAN 40 cannot reach anything, not even other hosts in the same VLAN on a different switch.",PC(VLAN40)--SwitchA==Trunk==SwitchB--PC(VLAN40),SwitchA,"SwitchA#show vlan brief
+VLAN Name Status Ports
+10 DATA active Gi0/1
+20 VOICE active Gi0/2
+SwitchA#show interfaces trunk
+Port Mode Encapsulation Status Native vlan
+Gi0/3 on 802.1q trunking 1
+Gi0/3 allowed vlans: 1,10,20",VLAN 40 was never created on SwitchA and is also not included in the trunk's allowed VLAN list.,Layer 2,VLAN creation and trunk allowed-list,Medium,show vlan brief,"Create VLAN 40 with vlan 40 / name DATA40, and add it to the trunk with switchport trunk allowed vlan add 40 on Gi0/3.","Re-run show vlan brief to confirm VLAN 40 exists and show interfaces trunk to confirm it is now in the allowed list, then test connectivity between the two VLAN 40 hosts."
+PT-010,Access port assigned to wrong VLAN,VLAN,A PC that should be in the Finance VLAN (20) is receiving an IP address from the Guest VLAN's DHCP pool instead.,"PC--SwitchA(Gi0/5, access port)",SwitchA,"SwitchA#show interfaces gi0/5 switchport
+Name: Gi0/5
+Switchport: Enabled
+Administrative Mode: static access
+Operational Mode: static access
+Access Mode VLAN: 99 (GUEST)",Interface Gi0/5 is statically assigned to VLAN 99 (Guest) instead of VLAN 20 (Finance).,Layer 2,Access port VLAN assignment,Medium,show interfaces gi0/5 switchport,Reassign the port with: interface GigabitEthernet0/5 / switchport access vlan 20.,"Re-run show interfaces gi0/5 switchport and confirm Access Mode VLAN now shows 20, then verify the PC receives a Finance-VLAN IP address."
+PT-011,Native VLAN mismatch causes CDP warnings and dropped traffic,VLAN,"Untagged traffic between two switches over a trunk is being dropped intermittently, and CDP is logging native VLAN mismatch warnings.",SwitchA==Trunk(Gi0/1)==SwitchB,SwitchA,"SwitchA#show interfaces trunk
+Port Mode Encapsulation Status Native vlan
+Gi0/1 on 802.1q trunking 1
+SwitchB#show interfaces trunk
+Port Mode Encapsulation Status Native vlan
+Gi0/1 on 802.1q trunking 99",SwitchA's trunk native VLAN (1) does not match SwitchB's trunk native VLAN (99) on the same link.,Layer 2,Trunk native VLAN mismatch,Medium,show interfaces trunk,"Set matching native VLANs on both ends, e.g. switchport trunk native vlan 99 on SwitchA's Gi0/1 (or vice versa, per site standard).","Re-run show interfaces trunk on both switches and confirm native VLANs match, then confirm CDP no longer logs native VLAN mismatch warnings."
+PT-012,VLAN interface (SVI) missing IP address,VLAN,"Hosts in VLAN 50 cannot reach any other VLAN, though they can reach each other within VLAN 50.",PC(VLAN50)--SwitchA(SVI Vlan50)--Router,SwitchA,"SwitchA#show running-config interface vlan50
+interface Vlan50
+ no ip address
+ shutdown","The VLAN 50 SVI has no IP address configured and is administratively shut down, so it cannot route traffic out of VLAN 50.",Layer 3,SVI configuration for inter-VLAN routing,High,show running-config interface vlan50,Configure the SVI with the correct subnet (e.g. ip address 192.168.50.1 255.255.255.0) and issue 'no shutdown'.,"Re-run show running-config interface vlan50 to confirm the IP is set and the interface is up, then test inter-VLAN connectivity from a VLAN 50 host."
+PT-013,Duplicate VLAN ID used for two different purposes,VLAN,Voice traffic is intermittently reaching data hosts and vice versa on the same access switch.,Phone+PC--SwitchA(Gi0/8),SwitchA,"SwitchA#show vlan brief
+VLAN Name Status Ports
+30 DATA active Gi0/8
+30 VOICE active Gi0/8","VLAN ID 30 has been reused for both the DATA and VOICE VLANs, merging traffic that should be logically separated.",Layer 2,VLAN ID uniqueness and voice/data separation,High,show vlan brief,Assign a distinct VLAN ID to voice (e.g. VLAN 31) and update the port's voice vlan command accordingly: switchport voice vlan 31.,"Re-run show vlan brief and confirm DATA and VOICE now have distinct VLAN IDs, then confirm traffic separation with show mac address-table."
+PT-002,New host cannot obtain an IP address,DHCP,A newly connected PC in VLAN 20 is stuck on APIPA (169.254.x.x) and cannot get an IP from DHCP.,PC(VLAN20) -- AccessSwitch -- Router(DHCP server),Router1,"Router1#show ip dhcp binding
+Bindings from all pools not associated with VRF:
+IP address       Client-ID/Hardware address    Lease expiration    Type
+Router1#show running-config | section dhcp
+ip dhcp excluded-address 192.168.20.1 192.168.20.20
+ip dhcp pool VLAN20_POOL
+ network 192.168.30.0 255.255.255.0
+ default-router 192.168.20.1",The DHCP pool VLAN20_POOL is configured with the wrong network (192.168.30.0 instead of 192.168.20.0) so it cannot lease addresses to VLAN 20 hosts.,Layer 3/7,DHCP pool/network mismatch,High,show running-config | section dhcp,Correct the DHCP pool's network statement to 192.168.20.0 255.255.255.0 to match VLAN 20's actual subnet.,"Release/renew the PC's IP (ipconfig /renew) and confirm it now shows an address in 192.168.20.0/24, then check show ip dhcp binding for the new lease."
+PT-014,DHCP pool exhausted during peak hours,DHCP,"Some PCs in the Guest VLAN fail to get an IP address only during busy periods, while others succeed.",Multiple guest PCs--AccessSwitch--Router(DHCP server),Router1,"Router1#show ip dhcp pool GUEST_POOL
+Pool GUEST_POOL :
+ Utilization mark (high/low)    : 100 / 0
+ Subnet size (first/last)       : 0 / 0
+ Total addresses                : 25
+ Leased addresses                : 25
+ Pending event                    : none","The GUEST_POOL DHCP scope only has 25 addresses total and all 25 are currently leased, so new clients cannot obtain a lease.",Layer 7,DHCP scope sizing/exhaustion,Medium,show ip dhcp pool GUEST_POOL,Expand the GUEST_POOL network to a larger subnet (e.g. a /23 or /22) or reduce the lease duration so addresses recycle faster during peak hours.,Re-run show ip dhcp pool GUEST_POOL after the change and confirm leased addresses stays below total addresses during peak usage.
+PT-015,Rogue DHCP server handing out incorrect gateway,DHCP,"Some PCs on the same VLAN receive an IP address but the wrong default gateway, causing them to lose internet access while others work fine.","PC--AccessSwitch(Gi0/10, unmanaged switch behind it)--Router(authorized DHCP server)",AccessSwitch,"AccessSwitch#show ip dhcp snooping binding
+MacAddress          IpAddress       Lease(sec)  Type           VLAN  Interface
+00:1A:2B:3C:4D:5E   192.168.5.50    86400       dhcp-snooping  5     GigabitEthernet0/10
+AA:BB:CC:11:22:33   192.168.5.99    86400       dhcp-snooping  5     GigabitEthernet0/10
+AccessSwitch#show ip dhcp snooping
+Switch DHCP snooping is enabled
+DHCP snooping is configured on the following VLANs: none","DHCP snooping is enabled globally but not applied to VLAN 5, and Gi0/10 is not configured as a trusted/untrusted boundary, allowing an unauthorized second DHCP server behind that port to respond to clients.",Layer 2/7,DHCP snooping and rogue server mitigation,High,show ip dhcp snooping,"Enable DHCP snooping on VLAN 5 (ip dhcp snooping vlan 5) and mark only the uplink to the authorized DHCP server as trusted, leaving all access ports untrusted.","Re-run show ip dhcp snooping and confirm VLAN 5 is listed, then confirm all clients on the VLAN receive addresses only from the authorized pool."
+PT-016,DHCP relay (ip helper-address) missing on remote VLAN,DHCP,"PCs in a newly added remote VLAN cannot get a DHCP address, even though the central DHCP server is working for other VLANs.",PC(VLAN60)--SwitchA(SVI Vlan60)--Router==WAN==CentralDHCPServer,SwitchA,"SwitchA#show running-config interface vlan60
+interface Vlan60
+ ip address 192.168.60.1 255.255.255.0
+! no ip helper-address configured","The VLAN 60 SVI has no 'ip helper-address' configured, so DHCP broadcast requests from that VLAN are never forwarded to the central DHCP server.",Layer 3/7,DHCP relay configuration,Medium,show running-config interface vlan60,Add 'ip helper-address <central-dhcp-server-ip>' under interface Vlan60 to relay DHCP broadcasts to the central server.,"Re-run show running-config interface vlan60 to confirm the helper-address is present, then confirm a VLAN 60 PC successfully obtains a lease."
+PT-017,Internal hosts cannot resolve internal hostnames,DNS,"PCs can ping internal servers by IP address successfully, but browsing to the server by hostname fails.",PC--Switch--Router--InternalDNSServer,PC,"C:\>ipconfig /all
+   IPv4 Address. . . . . . . . . . . : 192.168.10.50
+   Default Gateway . . . . . . . . . : 192.168.10.1
+   DNS Servers . . . . . . . . . . . : 8.8.8.8
+C:\>nslookup fileserver.corp.local
+Server:  dns.google
+Address:  8.8.8.8
+*** dns.google can't find fileserver.corp.local: Non-existent domain","The PC is configured to use a public DNS server (8.8.8.8) instead of the internal DNS server, so it cannot resolve internal-only hostnames like fileserver.corp.local.",Layer 7,DNS server configuration for internal name resolution,Medium,nslookup fileserver.corp.local,Configure the PC (or the DHCP scope it receives an address from) to use the internal DNS server's IP address instead of a public DNS server.,"Re-run ipconfig /all to confirm the DNS server is now the internal server, then re-run nslookup fileserver.corp.local and confirm it resolves."
+PT-018,DNS server unreachable due to ACL,DNS,All hosts on a segment can reach the internet by IP but every website fails to load by name.,LAN--Router(ACL applied)--DNSServer,Router1,"Router1#show access-lists
+Extended IP access list LAN_OUT
+ 10 permit tcp any any eq 80
+ 20 permit tcp any any eq 443
+ 30 deny ip any any","ACL LAN_OUT only permits TCP ports 80 and 443 and implicitly denies everything else, including UDP/TCP port 53 (DNS), so DNS queries never leave the network.",Layer 3/4,ACL blocking required DNS port,High,show access-lists,Add a permit entry for DNS: permit udp any any eq 53 (and permit tcp any any eq 53 for larger DNS responses/zone transfers) above the final deny.,"Re-run show access-lists to confirm the DNS permit entries are present, then confirm hostname-based browsing works from a LAN host."
+PT-019,Stale DNS record pointing to decommissioned server,DNS,"Users report an internal application is unreachable by name, though the new server hosting it is confirmed up and reachable by IP.",PC--Switch--Router--DNSServer--AppServer(new IP),PC,"C:\>nslookup app.corp.local
+Server:  dns1.corp.local
+Address:  192.168.1.10
+Name:    app.corp.local
+Address:  192.168.1.55
+C:\>ping 192.168.1.55
+Request timed out.
+C:\>ping 192.168.1.75
+Reply from 192.168.1.75: bytes=32 time=1ms TTL=128","The DNS A record for app.corp.local still points to the old server IP (192.168.1.55), which no longer responds, instead of the new server's IP (192.168.1.75).",Layer 7,Stale DNS records after server migration,Medium,nslookup app.corp.local,"Update the A record for app.corp.local on dns1.corp.local to point to 192.168.1.75, and reduce the record's TTL temporarily to speed propagation of future changes.","Flush the local DNS cache, re-run nslookup app.corp.local, and confirm it now returns 192.168.1.75, then confirm the application loads by name."
+PT-020,DNS server not configured on router's forwarder list,DNS,"Branch office PCs using the router as their DNS server cannot resolve any external names, though internal DNS lookups via a directly-specified server work.",PC(uses Router as DNS)--Router(ip dns server)--ISP,Router1,"Router1#show running-config | include dns
+ip dns server
+! no 'ip name-server' entries configured","The router has 'ip dns server' (proxy) enabled but no upstream 'ip name-server' addresses configured, so it has nowhere to forward queries it cannot answer itself.",Layer 7,Router DNS proxy/forwarder configuration,Medium,show running-config | include dns,Add upstream resolvers with 'ip name-server 8.8.8.8 1.1.1.1' (or the ISP-provided DNS servers) so the router can forward unresolved queries.,"Re-run show running-config | include dns to confirm name-server entries are present, then verify external name resolution from a branch PC."
+PT-021,Legitimate management traffic blocked by ACL order,ACL,"IT staff can no longer SSH into a router from the management subnet after a recent ACL update, even though a permit rule for SSH exists.",MgmtPC(10.0.99.5)--Router1(vty ACL applied),Router1,"Router1#show access-lists MGMT_IN
+Extended IP access list MGMT_IN
+ 10 deny ip any any
+ 20 permit tcp host 10.0.99.5 any eq 22","The permit rule for the management host's SSH traffic is listed after a blanket 'deny ip any any', so it never gets evaluated - ACLs process top-down and stop at the first match.",Layer 3/4,ACL rule ordering,High,show access-lists MGMT_IN,"Reorder the ACL so the specific permit for 10.0.99.5 on port 22 comes before the deny-all entry (e.g. renumber so permit is sequence 5, deny is sequence 20).","Re-run show access-lists MGMT_IN to confirm the permit now precedes the deny, then confirm SSH access from the management host succeeds."
+PT-022,Wildcard mask miscalculated in ACL,ACL,An ACL intended to permit only a single /29 subnet is inadvertently permitting a much larger range of addresses.,LAN--Router1(ACL applied to outbound interface),Router1,"Router1#show access-lists PARTNER_ACCESS
+Extended IP access list PARTNER_ACCESS
+ 10 permit ip 203.0.113.0 0.0.0.255 any","The wildcard mask 0.0.0.255 permits the entire /24 (203.0.113.0-255) instead of the intended /29 subnet, which would require a wildcard mask of 0.0.0.7.",Layer 3,ACL wildcard mask calculation,High,show access-lists PARTNER_ACCESS,Correct the wildcard mask to 0.0.0.7 to match only the intended /29 range: permit ip 203.0.113.0 0.0.0.7 any.,"Re-run show access-lists PARTNER_ACCESS and confirm the wildcard mask matches the intended /29, then test that only in-range hosts are permitted."
+PT-023,ACL applied in wrong direction on interface,ACL,"Outbound internet traffic from the LAN works fine, but an ACL meant to restrict inbound traffic from the WAN has no effect at all.","LAN--Router1(Gi0/0=LAN, Gi0/1=WAN)--Internet",Router1,"Router1#show ip interface gi0/1 | include access list
+  Outgoing access list is not set
+  Inbound  access list is WAN_FILTER","ACL WAN_FILTER is applied inbound on Gi0/1, which filters traffic entering the router from the WAN - the config itself looks correct, but the reported symptom suggests the intended restriction was actually meant for a different interface or direction than what's applied; evidence should be re-checked against the design intent.",Layer 3/4,ACL directionality (in vs out) on an interface,Medium,show ip interface gi0/1,"Confirm the design intent, then apply WAN_FILTER to the correct interface/direction - most commonly inbound on the WAN-facing interface, which should already be the case here; if the LAN-facing interface was the intended enforcement point, move the ACL there instead.","Re-run show ip interface gi0/1 (and gi0/0) to confirm the ACL is applied on the intended interface and direction, then test traffic against the intended policy."
+PT-024,ACL blocking return traffic for established connections,ACL,"Internal hosts can initiate connections to the internet, but responses seem to be dropped for certain applications while others work fine.",LAN--Router1(ACL applied inbound on WAN interface)--Internet,Router1,"Router1#show access-lists INTERNET_IN
+Extended IP access list INTERNET_IN
+ 10 permit tcp any any eq 443
+ 20 permit tcp any any eq 80
+ 30 deny ip any any","ACL INTERNET_IN is a plain (non-reflexive/non-stateful) ACL that only permits inbound TCP 80/443, so return traffic for other protocols/ports initiated by internal hosts (e.g. FTP data channels, some UDP-based apps) is dropped because it isn't statically permitted.",Layer 3/4,Stateless ACLs and return-traffic handling,Medium,show access-lists INTERNET_IN,Replace the static inbound ACL with a reflexive ACL or a stateful firewall/zone-based firewall so return traffic for internally-initiated sessions is automatically permitted regardless of port.,"Re-run show access-lists INTERNET_IN after the change, then confirm previously-failing applications now complete their sessions successfully."
+PT-025,Internal hosts cannot reach internet despite valid routes,NAT,"LAN hosts have correct IPs and default gateway, and routes to the internet exist, but no external website loads.",LAN(192.168.1.0/24)--Router1(NAT)--ISP,Router1,"Router1#show ip nat translations
+Router1#show running-config | section nat
+interface GigabitEthernet0/1
+ ip nat inside
+interface GigabitEthernet0/0
+ ip nat outside
+! no ip nat inside source list / pool configured","Interfaces are correctly marked as NAT inside/outside, but no 'ip nat inside source' rule (with an access-list and pool or interface overload) has been configured, so no translations ever occur.",Layer 3,NAT inside-source rule configuration,Critical,show ip nat translations,Configure NAT overload: ip nat inside source list <acl-permitting-192.168.1.0/24> interface GigabitEthernet0/0 overload.,"Re-run show ip nat translations while a LAN host generates traffic and confirm translation entries appear, then confirm internet access works."
+PT-026,Port forwarding rule not reaching internal web server,NAT,"An internally-hosted web server is unreachable from outside the network, though it works fine from inside the LAN.",Internet--Router1(static NAT)--WebServer(192.168.1.100),Router1,"Router1#show running-config | include nat
+ip nat inside source static tcp 192.168.1.100 8080 203.0.113.5 80
+Router1#show ip nat translations
+Pro Inside global      Inside local       Outside local      Outside global","The static NAT rule maps external port 80 to internal port 8080, but the web server is actually listening on port 80 internally, so the port forward is pointed at the wrong internal port.",Layer 3/4,Static NAT port mapping accuracy,Medium,show running-config | include nat,Correct the static NAT rule to match the server's actual listening port: ip nat inside source static tcp 192.168.1.100 80 203.0.113.5 80.,"Re-run show running-config | include nat to confirm the corrected mapping, then test external access to the web server on port 80."
+PT-027,NAT overload pool exhausted causing dropped sessions,NAT,"During busy periods, some internal users lose internet connectivity for new sessions while already-open sessions continue working.","LAN(200+ hosts)--Router1(NAT overload, small public pool)--ISP",Router1,"Router1#show ip nat statistics
+Total active translations: 4096 (0 static, 4096 dynamic; 4096 extended)
+Outside interfaces:
+  GigabitEthernet0/0
+Inside interfaces:
+  GigabitEthernet0/1
+Hits: 985234  Misses: 312","NAT translation misses are climbing (312) alongside a very high active-translation count, indicating the NAT overload table/port pool is being exhausted during peak usage, causing new session attempts to fail.",Layer 3/4,NAT overload capacity limits,High,show ip nat statistics,"Increase available NAT capacity - add additional public IPs to the NAT pool, reduce the NAT translation timeout for idle sessions, or deploy a device with a larger NAT table.","Re-run show ip nat statistics during peak hours after the change and confirm misses stay near zero, then confirm no users report new-session failures."
+PT-028,NAT ACL accidentally matches too broad a range,NAT,A subnet that should not have internet access (an isolated lab VLAN) is unexpectedly able to reach external websites.,LabVLAN(192.168.99.0/24)--Router1(NAT)--ISP,Router1,"Router1#show access-lists NAT_SOURCES
+Standard IP access list NAT_SOURCES
+ 10 permit 192.168.0.0 0.0.255.255","The ACL used for NAT source matching (NAT_SOURCES) uses a wildcard mask covering the entire 192.168.0.0/16 range, which unintentionally includes the isolated lab VLAN (192.168.99.0/24) that should be excluded from NAT/internet access.",Layer 3,NAT source ACL scope,High,show access-lists NAT_SOURCES,"Narrow the NAT_SOURCES ACL to explicitly permit only the intended subnets and add a deny for 192.168.99.0/24 above the broad permit, or replace the single broad entry with explicit per-subnet entries.","Re-run show access-lists NAT_SOURCES to confirm the lab subnet is excluded, then confirm lab VLAN hosts can no longer reach the internet."
+PT-029,Guest Wi-Fi can reach internal server,Wireless,Guest Wi-Fi clients are able to reach an internal file server that should be isolated from the guest network.,GuestWiFi(VLAN99)--AP--SwitchA--Router--InternalServer(VLAN10),Router1,"Router1#show access-lists GUEST_ISOLATION
+Extended IP access list GUEST_ISOLATION
+ 10 permit ip any any
+Router1#show vlan brief
+VLAN Name Status Ports
+10 INTERNAL active Gi0/1
+99 GUEST active Gi0/2","The GUEST_ISOLATION ACL only contains a 'permit ip any any' entry, meaning it does not actually block anything - the intended deny rules isolating VLAN 99 from VLAN 10 were never added.",Layer 3/4,Guest network isolation via ACL,Critical,show access-lists GUEST_ISOLATION,"Rewrite GUEST_ISOLATION to explicitly deny traffic from 192.168.99.0/24 (Guest) to internal subnets (e.g. 192.168.10.0/24), with a permit for internet-bound traffic only, applied to the guest VLAN's routed interface.","Re-run show access-lists GUEST_ISOLATION to confirm deny rules are present and correctly ordered, then confirm guest clients can no longer reach the internal server while internet access still works."
+PT-030,Wireless clients associate but never get an IP,Wireless,"Laptops connect to the corporate SSID and show as associated, but never receive an IP address and time out.",Laptop--AP(VLAN15)--SwitchA(AP uplink port),SwitchA,"SwitchA#show interfaces gi0/4 switchport
+Name: Gi0/4
+Switchport: Enabled
+Administrative Mode: trunk
+Operational Mode: trunk
+Trunking VLANs Enabled: 1,10,20","The AP's uplink port (Gi0/4) is trunked but VLAN 15, the VLAN the wireless clients should be placed on, is not included in the trunk's allowed VLAN list, so their DHCP requests never reach the DHCP server's VLAN.",Layer 2,AP uplink trunk VLAN allowed-list,High,show interfaces gi0/4 switchport,Add VLAN 15 to the trunk's allowed list: switchport trunk allowed vlan add 15 on Gi0/4.,"Re-run show interfaces gi0/4 switchport to confirm VLAN 15 is now allowed, then confirm wireless clients receive an IP address."
+PT-031,Wireless clients randomly disconnect due to channel overlap,Wireless,"Users across the building report frequent, brief Wi-Fi disconnections, especially in areas where multiple APs are within range of each other.","Multiple APs on overlapping coverage, all on channel 6",WLC1,"WLC1#show ap summary
+AP Name      Channel   TxPower   Clients
+AP-Floor1-A  6         1         18
+AP-Floor1-B  6         1         22
+AP-Floor1-C  6         1         15","All three overlapping APs are statically configured on the same 2.4GHz channel (6), causing co-channel interference and client disconnections in overlapping coverage areas.",Layer 1/2,RF channel planning and co-channel interference,Medium,show ap summary,"Stagger the APs across non-overlapping channels (1, 6, 11) or enable dynamic channel assignment (RRM/DCA) on the wireless controller.","Re-run show ap summary after the change and confirm neighboring APs use different non-overlapping channels, then confirm disconnection reports decrease."
+PT-032,WPA2 pre-shared key mismatch blocks new devices,Wireless,"Existing devices remain connected to the corporate Wi-Fi, but any newly added device fails authentication and is rejected.","NewLaptop--AP(SSID CorpWiFi, WPA2-PSK)",AP1,"AP1#show wlan security
+WLAN Name: CorpWiFi
+Security: WPA2-PSK
+AP1#show client-exclusion-log
+MAC: AA:BB:CC:DD:EE:FF  Reason: 802.1X/PSK 4-way handshake failure","New devices are failing the WPA2 4-way handshake, consistent with the device (or the person configuring it) using an outdated or incorrect pre-shared key - most likely the PSK was rotated and not communicated, or the new device has the wrong key entered.",Layer 2,WPA2-PSK authentication failure,Medium,show client-exclusion-log,"Confirm the current PSK with IT and re-enter it correctly on the new device; if the PSK was recently rotated, ensure it is distributed through the approved channel to avoid repeat failures.","Re-run show client-exclusion-log and confirm no new handshake failures for the affected device's MAC address, then confirm the device connects successfully."
+PT-005,Interface administratively down after config,Interface,A branch office link is completely unreachable after a recent configuration change.,Router1--Gi0/1--Router2 (WAN link),Router1,"Router1#show ip interface brief
+Interface IP-Address OK? Method Status Protocol
+GigabitEthernet0/1 203.0.113.1 YES manual administratively down down","GigabitEthernet0/1 was left administratively down, likely from an incomplete configuration session (shutdown not reverted).",Layer 1/2,Interface administrative state,Critical,show ip interface brief,Enter interface GigabitEthernet0/1 and run 'no shutdown' to bring the interface back up.,"Re-run show ip interface brief and confirm status shows 'up up', then verify reachability to the remote branch."
+PT-033,Duplex mismatch causing severe performance degradation,Interface,A server connected to the switch has connectivity but transfers are extremely slow and error counters keep climbing.,Server--SwitchA(Gi0/12),SwitchA,"SwitchA#show interfaces gi0/12
+GigabitEthernet0/12 is up, line protocol is up
+  Full-duplex, 100Mb/s, media type is 10/100/1000BaseTX
+  5 minute input rate 200000 bits/sec
+  1245 input errors, 890 CRC, 355 frame
+Server NIC settings: Half-duplex, 100Mb/s (fixed)","The switch port is set to full-duplex while the server's NIC is fixed at half-duplex, causing a duplex mismatch that produces CRC/frame errors and severe performance loss.",Layer 1/2,Duplex mismatch,High,show interfaces gi0/12,"Set both ends to auto-negotiate, or explicitly match both sides to full-duplex (preferred: fix the server NIC to auto or full-duplex to match the switch).","Re-run show interfaces gi0/12 and confirm the error counters stop climbing and duplex matches on both ends, then confirm transfer speeds return to normal."
+PT-034,Interface err-disabled after repeated violations,Interface,"A user's PC lost network connectivity after being unplugged and plugged into a different jack, and the port link light stays off.","PC--SwitchA(Gi0/15, port security enabled)",SwitchA,"SwitchA#show interfaces gi0/15 status
+Port      Name     Status       Vlan       Duplex  Speed Type
+Gi0/15             err-disabled 10         auto    auto 10/100/1000BaseTX
+SwitchA#show port-security interface gi0/15
+Port Security: Enabled
+Violation Mode: Shutdown
+Last Source Address:Vlan: AA:BB:CC:DD:EE:FF:10
+Security Violation Count: 1",Port security on Gi0/15 detected a new MAC address (from the PC being moved) exceeding the allowed maximum and put the interface into err-disabled state per the configured violation mode (shutdown).,Layer 2,Port security violation and err-disable recovery,Medium,show port-security interface gi0/15,"Clear the violation and re-enable the port with 'shutdown' followed by 'no shutdown' on Gi0/15, and either update the allowed MAC address or increase the maximum if the move was legitimate.","Re-run show interfaces gi0/15 status and confirm it returns to 'connected'/'up', then confirm the PC regains network connectivity."
+PT-035,Fiber uplink flapping due to mismatched SFP transceiver,Interface,"An inter-switch fiber uplink intermittently drops and reconnects, disrupting traffic across the whole switch stack.","SwitchA(Gi0/24, SFP)==Fiber==SwitchB(Gi0/24, SFP)",SwitchA,"SwitchA#show interfaces gi0/24 transceiver
+Transceiver detected: yes
+Vendor: Generic-1000BASE-SX
+SwitchB#show interfaces gi0/24 transceiver
+Transceiver detected: yes
+Vendor: Generic-1000BASE-LX
+SwitchA#show interfaces gi0/24 | include line protocol
+GigabitEthernet0/24 is up, line protocol is up (flapping)","The two ends of the fiber uplink use mismatched SFP transceiver types (1000BASE-SX on SwitchA vs 1000BASE-LX on SwitchB), which are not compatible over the same fiber run and cause the link to flap.",Layer 1,Transceiver type mismatch on fiber links,High,show interfaces gi0/24 transceiver,"Replace one of the transceivers so both ends use matching, compatible SFP types (both SX for multimode fiber, or both LX for the appropriate single-mode run).","Re-run show interfaces gi0/24 transceiver on both switches to confirm matching transceiver types, then confirm the link stays stable (no flapping) over an extended period."
+PT-039,Statically assigned PC conflicts with an existing host,Interface,"A PC that was just given a manual (static) IP address intermittently loses connectivity, and another user on the same subnet reports the same symptom at the same times.",PC-A(static)--SwitchA--PC-B(static)--SwitchA,SwitchA,"SwitchA#show ip arp
+Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+Internet  192.168.4.40            5   AAAA.BBBB.CCCC  ARPA   Vlan4
+Internet  192.168.4.40            0   1111.2222.3333  ARPA   Vlan4
+SwitchA#show interfaces gi0/6 | include line protocol
+GigabitEthernet0/6 is up, line protocol is up (flapping ARP)","Two different hosts (MAC addresses AAAA.BBBB.CCCC and 1111.2222.3333) are both statically configured with the same IP address 192.168.4.40, causing intermittent connectivity for both as the switch's ARP table repeatedly relearns which MAC owns that IP.",Layer 3,Duplicate IP address on statically-configured hosts,High,show ip arp,Identify which of the two hosts should own 192.168.4.40 and reassign the other to an unused address in the same subnet (or move both to DHCP to prevent recurrence).,"Re-run show ip arp after the change and confirm 192.168.4.40 maps to a single stable MAC address, then confirm both hosts maintain steady connectivity."
+PT-003,Wrong subnet mask on router interface,Gateway,"Two PCs on the same switch, same VLAN, cannot ping each other even though both have IPs configured.",PC1 -- Switch -- PC2 (same VLAN 10),Switch1,"Switch1#show running-config interface vlan10
+interface Vlan10
+ ip address 192.168.10.1 255.255.0.0
+PC1: 192.168.10.10/24
+PC2: 192.168.10.20/24",The VLAN 10 SVI is configured with an incorrect subnet mask (255.255.0.0) that does not match the /24 masks used by the hosts.,Layer 3,Subnet mask consistency,Medium,show running-config interface vlan10,Change the VLAN 10 SVI mask to 255.255.255.0 to match the host configuration.,"Re-check show running-config interface vlan10 for the corrected mask, then verify PC1-to-PC2 ping succeeds."
+PT-036,PC configured with gateway outside its own subnet,Gateway,"A single PC cannot reach anything beyond its own subnet, while every other PC on the same switch works fine.",PC(192.168.5.20/24)--SwitchA--Router(192.168.5.1/24),PC,"C:\>ipconfig
+   IPv4 Address. . . . . . . . . . . : 192.168.5.20
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Default Gateway . . . . . . . . . : 192.168.6.1","The PC's manually configured default gateway (192.168.6.1) is outside its own subnet (192.168.5.0/24), so it cannot reach the actual gateway at 192.168.5.1.",Layer 3,Gateway must reside within the host's own subnet,Medium,show running-config interface vlan5,"Correct the PC's default gateway to 192.168.5.1 (or, if DHCP-assigned, fix the DHCP scope's default-router setting).","Re-run ipconfig on the PC to confirm the corrected gateway, then verify connectivity beyond the local subnet."
+PT-037,"HSRP virtual IP misconfigured, breaking gateway redundancy",Gateway,"After the primary router in a redundant pair was taken down for maintenance, all hosts on the VLAN lost their default gateway.",PC--SwitchA--Router1(HSRP active)+Router2(HSRP standby),Router2,"Router2#show standby brief
+Interface   Grp  Pri P State    Active          Standby         Virtual IP
+Vlan10      10   90    Standby  192.168.10.2    local           192.168.10.254
+Router1#show standby brief
+Interface   Grp  Pri P State    Active          Standby         Virtual IP
+Vlan10      10   100   Active   local           192.168.10.3    192.168.10.1","Router1 and Router2 are configured with different HSRP virtual IPs (192.168.10.1 vs 192.168.10.254) for the same group, so when Router1 (the address hosts were actually using) went down, Router2's differently-addressed standby could not seamlessly take over.",Layer 3,HSRP/first-hop redundancy virtual IP consistency,Critical,show standby brief,"Configure both routers with the identical HSRP virtual IP for group 10 (e.g. standby 10 ip 192.168.10.1 on both), matching the gateway address hosts are actually configured to use.","Re-run show standby brief on both routers to confirm matching virtual IPs, then simulate a failover and confirm hosts retain gateway connectivity."
+PT-038,Secondary IP address missing on router causing partial subnet outage,Gateway,"Hosts in the upper half of a subnet that was recently split across two VLANs cannot reach their gateway, while the lower half works fine.",PC(192.168.7.150)--SwitchA--Router(single primary IP only),Router1,"Router1#show running-config interface gi0/0
+interface GigabitEthernet0/0
+ ip address 192.168.7.1 255.255.255.128","The interface is configured with a /25 mask (192.168.7.0/25, covering .1-.126), so hosts in the upper half of the original /24 (like 192.168.7.150) fall outside this subnet and cannot use this interface as their gateway.",Layer 3,Subnet boundary and addressing plan mismatch,High,show running-config interface gi0/0,"Either re-address the upper-half hosts into the correct subnet for their VLAN, or if they're meant to share this interface, adjust the addressing plan (e.g. use the full /24, or add a secondary IP/sub-interface for the second half).","Re-run show running-config interface gi0/0 to confirm the addressing matches the design, then confirm previously-unreachable hosts can reach their gateway."

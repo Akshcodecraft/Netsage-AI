@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>NetSage AI — Cases</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">NS</div>
+      <div>
+        <h1>NetSage AI</h1>
+        <p class="tagline">AI-assisted network troubleshooting · human-reviewed</p>
+      </div>
+    </div>
+    <nav>
+      <a href="index.html" class="active">Cases</a>
+      <a href="dashboard.html">Dashboard</a>
+      <a href="review.html">Review Queue</a>
+    </nav>
+  </header>
+
+  <main>
+    <h2 class="page-title">Troubleshooting Cases</h2>
+    <p class="page-subtitle">Pick a case to walk through symptom → topology → evidence → rule checks → AI diagnosis → human review.</p>
+
+    <div class="card">
+      <strong style="margin-right:10px;">Filter:</strong>
+      <select id="category-filter"><option value="">All categories</option></select>
+      <select id="severity-filter">
+        <option value="">All severities</option>
+        <option>Low</option><option>Medium</option><option>High</option><option>Critical</option>
+      </select>
+    </div>
+
+    <div id="case-list"></div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/case.js"></script>
+</body>
+</html>
